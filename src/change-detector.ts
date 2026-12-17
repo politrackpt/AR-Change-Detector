@@ -2,54 +2,16 @@ import { firefox, type Page } from 'playwright';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import * as path from 'path';
+import type {
+    Resource,
+    Legislature,
+    XMLFile,
+    XMLFileChangeResult,
+    ChangeDetectionResult,
+    ChangeReport,
+} from './models.js';
 
-interface Resource {
-    identifier: string;
-    url: string;
-    title: string
-}
-
-interface Legislature {
-    identifier: string;
-    url: string;
-    name: string; // e.g., "Pasta XVII Legislatura"
-    resourceIdentifier: string; // Parent resource identifier
-}
-
-interface XMLFile {
-    identifier: string;
-    url: string;
-    filename: string;
-    legislatureIdentifier: string;
-    resourceIdentifier: string;
-    resourceName: string;
-    // Store additional info for report generation
-    resourceTitle: string;
-    resourceUrl: string;
-    legislatureName: string;
-    legislatureUrl: string;
-}
-
-interface ChangeDetectionResult {
-    hasChanged: boolean;
-    currentHash: string;
-    previousHash?: string;
-    timestamp: string;
-}
-
-interface XMLFileChangeResult {
-    xmlFile: XMLFile;
-    changeResult: ChangeDetectionResult;
-}
-
-// Simplified change report format: { "ResourceName": { "XVII": "https://url-to-xml", "XII": "https://url-to-xml" } }
-interface ChangeReport {
-    [resourceName: string]: {
-        [legislatureRomanNumeral: string]: string;
-    };
-}
-
-class XMLChangeDetector {
+export class XMLChangeDetector {
     private baseUrl: string;
     private dataDir: string;
     private resourceNames: string[];
@@ -72,31 +34,23 @@ class XMLChangeDetector {
     /**
      * Discovers all resources on the page
      */
-    private async discoverResources(page: any): Promise<Resource[]> {
+    private async discoverResources(page: Page): Promise<Resource[]> {
         await page.goto(this.baseUrl, { waitUntil: 'networkidle', timeout: 120000 });
         
         console.log(`Discovering resources: ${this.baseUrl}`);
         
         // Find all resource links
-        const resourceElements = await page.$$eval('a[title="Recursos"]', (links: any[]) => 
-            links.map((link: any) => ({
+        const resourceElements = await page.$$eval('a[title="Recursos"]', links =>
+            links.map(link => ({
                 href: link.getAttribute('href') || '',
-                title: link.getAttribute('href').split("/")[3] || '',
-                outerHTML: link.outerHTML
+                title: (link.getAttribute('href') || '').split("/")[3] || ''
             }))
         );
         
         console.log(`Found ${resourceElements.length} resources`);
         
         // Convert to Resource objects
-        const resources: Resource[] = resourceElements.map((element: any) => {
-            // Generate identifier from HTML element hash
-            const identifier = crypto
-                .createHash('sha256')
-                .update(element.outerHTML)
-                .digest('hex')
-                .substring(0, 12); // Use first 12 chars for shorter identifier
-            
+        const resources: Resource[] = resourceElements.map(element => {
             // Handle relative URLs
             let url = element.href;
             if (url && !url.startsWith('http')) {
@@ -104,7 +58,6 @@ class XMLChangeDetector {
             }
             
             return {
-                identifier,
                 url,
                 title: element.title
             };
@@ -132,22 +85,21 @@ class XMLChangeDetector {
     /**
      * Discovers all legislatures for a specific resource
      */
-    private async discoverLegislatures(page: any, resource: Resource): Promise<Legislature[]> {
+    private async discoverLegislatures(page: Page, resource: Resource): Promise<Legislature[]> {
         await page.goto(resource.url, { waitUntil: 'networkidle', timeout: 120000 });
         
         // Find all legislature folders (links containing "Pasta" and "Legislatura")
-        let legislatureElements: string[] = await page.$$eval('a', (links: any[]) => 
-            links.filter((link: any) => {
+        let legislatureElements = await page.$$eval('a', links =>
+            links.filter(link => {
                 const title = link.getAttribute('title') || '';
                 const href = link.getAttribute('href') || '';
 
                 // Match titles like "Pasta XX Legislatura" where XX are uppercase letters
                 return /^Pasta [A-Z]+ Legislatura$/.test(title) && href;
-            }).map((link: any) => ({
+            }).map(link => ({
                 href: link.getAttribute('href') || '',
                 text: link.textContent?.trim() || '',
-                title: link.getAttribute('title') || '',
-                outerHTML: link.outerHTML
+                title: link.getAttribute('title') || ''
             }))
         );
         
@@ -157,14 +109,7 @@ class XMLChangeDetector {
         }
 
         // Convert to Legislature objects
-        const legislatures: Legislature[] = legislatureElements.map((element: any) => {
-            // Generate identifier from HTML element hash
-            const identifier = crypto
-                .createHash('sha256')
-                .update(element.outerHTML)
-                .digest('hex')
-                .substring(0, 12);
-            
+        const legislatures: Legislature[] = legislatureElements.map(element => {
             // Handle relative URLs
             let url = element.href;
             if (url && !url.startsWith('http')) {
@@ -175,10 +120,8 @@ class XMLChangeDetector {
             const name = element.title || element.text;
             
             return {
-                identifier,
                 url,
-                name,
-                resourceIdentifier: resource.identifier
+                name
             };
         });
         
@@ -198,32 +141,24 @@ class XMLChangeDetector {
     /**
      * Discovers all XML files for a specific legislature
      */
-    private async discoverXMLFiles(page: any, legislature: Legislature, resourceName: string, resource: Resource): Promise<XMLFile[]> {
+    private async discoverXMLFiles(page: Page, legislature: Legislature, resourceName: string): Promise<XMLFile[]> {
         await page.goto(legislature.url, { waitUntil: 'networkidle', timeout: 120000 });
         
         // Find all XML file links
-        const xmlElements = await page.$$eval('a', (links: any[]) => 
-            links.filter((link: any) => {
+        const xmlElements = await page.$$eval('a', links =>
+            links.filter(link => {
                 const href = link.getAttribute('href') || '';
                 const title = link.getAttribute('title') || '';
                 return href.includes('.xml') || title.includes('.xml');
-            }).map((link: any) => ({
+            }).map(link => ({
                 href: link.getAttribute('href') || '',
                 title: link.getAttribute('title') || '',
-                text: link.textContent?.trim() || '',
-                outerHTML: link.outerHTML
+                text: link.textContent?.trim() || ''
             }))
         );
         
         // Convert to XMLFile objects
-        const xmlFiles: XMLFile[] = xmlElements.map((element: any) => {
-            // Generate identifier from HTML element hash
-            const identifier = crypto
-                .createHash('sha256')
-                .update(element.outerHTML)
-                .digest('hex')
-                .substring(0, 12);
-            
+        const xmlFiles: XMLFile[] = xmlElements.map(element => {
             // Handle relative URLs
             let url = element.href;
             if (url && !url.startsWith('http')) {
@@ -233,17 +168,10 @@ class XMLChangeDetector {
             // Extract filename from URL or use title/text
             const filename = element.title || element.text || url.split('/').pop() || 'unknown.xml';
             return {
-                identifier,
                 url,
                 filename,
-                legislatureIdentifier: legislature.identifier,
-                resourceIdentifier: legislature.resourceIdentifier,
                 resourceName,
-                // Store additional info for report generation
-                resourceTitle: resource.title,
-                resourceUrl: resource.url,
-                legislatureName: legislature.name,
-                legislatureUrl: legislature.url
+                legislatureName: legislature.name
             };
         });
         
@@ -329,7 +257,7 @@ class XMLChangeDetector {
                     for (const legislature of legislatures) {
                         try {
                             console.log(`Processing legislature: ${legislature.name}`);
-                            const xmlFiles = await this.discoverXMLFiles(page, legislature, resourceName, resource);
+                            const xmlFiles = await this.discoverXMLFiles(page, legislature, resourceName);
                             
                             for (const xmlFile of xmlFiles) {
                                 try {
@@ -401,6 +329,3 @@ class XMLChangeDetector {
         fs.writeFileSync(reportPath, JSON.stringify(changeReport, null, 2));
     }
 }
-
-// Export the class and interfaces for external use
-export { XMLChangeDetector, ChangeDetectionResult, Resource, Legislature, XMLFile, XMLFileChangeResult, ChangeReport };

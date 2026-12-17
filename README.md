@@ -35,14 +35,6 @@ npm run run -- Deputados Sessoes Iniciativas
 - `resourceNames` - Array of resource names to monitor (optional, monitors all if empty)
 - `dataDir` - Hash storage directory (default: `./data`)
 
-### `detectAllChanges()`
-Returns `XMLFileChangeResult[]`:
-```typescript
-{
-    xmlFile: XMLFile;
-    changeResult: ChangeDetectionResult;
-}[]
-```
 
 ### Resource Name Extraction
 Resource names are extracted from URLs with pattern `/Cidadania/Paginas/DA<name>.aspx`:
