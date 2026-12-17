@@ -56,7 +56,7 @@ Resource names are extracted from URLs with pattern `/Cidadania/Paginas/DA<name>
 2. Discover resources (optionally filtered by provided names)
 3. For each resource, discover legislatures
 4. For each legislature, discover XML files
-5. Download XML content for each file
+5. Download each XML file and reject HTTP errors, malformed XML, and HTML pages
 6. Generate SHA256 hash
 7. Compare with stored hash
 8. Update if changed

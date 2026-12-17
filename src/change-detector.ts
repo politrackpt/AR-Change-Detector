@@ -1,4 +1,4 @@
-import { firefox } from 'playwright';
+import { firefox, type Page } from 'playwright';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import * as path from 'path';
@@ -253,12 +253,18 @@ class XMLChangeDetector {
     /**
      * Detects changes for a specific XML file
      */
-    private async detectXMLFileChanges(page: any, xmlFile: XMLFile): Promise<ChangeDetectionResult> {
+    private async detectXMLFileChanges(page: Page, xmlFile: XMLFile): Promise<ChangeDetectionResult> {
         console.log(`Checking XML file: ${xmlFile.filename}`);
         
         // Download XML content
         const response = await page.goto(xmlFile.url, { timeout: 120000 });
-        const content = await response?.text();
+        if (!response) {
+            throw new Error(`No response from ${xmlFile.url}`);
+        }
+        if (!response.ok()) {
+            throw new Error(`HTTP ${response.status()} downloading ${xmlFile.url}`);
+        }
+        const content = await response.text();
         
         if (!content) {
             throw new Error(`Failed to download XML content from ${xmlFile.url}`);
