@@ -144,4 +144,4 @@ vite.config.ts.timestamp-*
 /blob-report/
 /playwright/.cache/
 
-custom_data/
+.vscode/
