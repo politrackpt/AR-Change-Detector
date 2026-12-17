@@ -248,32 +248,39 @@ export class XMLChangeDetector {
         return succeeded;
     }
 
+    private async collectChanges(page: Page): Promise<XMLFileChangeResult[]> {
+        const resources = await this.discoverResources(page);
+        const results: XMLFileChangeResult[] = [];
+        let succeeded = true;
+        for (const resource of resources) {
+            if (!await this.processResource(page, resource, results)) {
+                succeeded = false;
+            }
+        }
+
+        if (!succeeded) {
+            throw new Error('Change detection failed; hashes were not updated');
+        }
+        return results;
+    }
+
+    private persistChanges(results: XMLFileChangeResult[]): void {
+        this.generateChangeReport(results);
+        for (const { xmlFile, changeResult } of results) {
+            if (changeResult.hasChanged) {
+                const hashFile = hashFilePath(xmlFile, this.dataDir);
+                fs.mkdirSync(path.dirname(hashFile), { recursive: true });
+                fs.writeFileSync(hashFile, changeResult.currentHash);
+            }
+        }
+    }
+
     async detectAllChanges(): Promise<XMLFileChangeResult[]> {
         const browser = await firefox.launch();
-        const page = await browser.newPage();
-
         try {
-            const resources = await this.discoverResources(page);
-            const results: XMLFileChangeResult[] = [];
-            let succeeded = true;
-            for (const resource of resources) {
-                if (!await this.processResource(page, resource, results)) {
-                    succeeded = false;
-                }
-            }
-
-            if (!succeeded) {
-                throw new Error('Change detection failed; hashes were not updated');
-            }
-
-            await this.generateChangeReport(results);
-            for (const { xmlFile, changeResult } of results) {
-                if (changeResult.hasChanged) {
-                    const hashFile = hashFilePath(xmlFile, this.dataDir);
-                    fs.mkdirSync(path.dirname(hashFile), { recursive: true });
-                    fs.writeFileSync(hashFile, changeResult.currentHash);
-                }
-            }
+            const page = await browser.newPage();
+            const results = await this.collectChanges(page);
+            this.persistChanges(results);
 
             return results;
             
@@ -282,7 +289,7 @@ export class XMLChangeDetector {
         }
     }
 
-    private async generateChangeReport(results: XMLFileChangeResult[]): Promise<void> {
+    private generateChangeReport(results: XMLFileChangeResult[]): void {
         const changedResults = results.filter(r => r.changeResult.hasChanged);
         const reportPath = path.join(this.dataDir, 'change-report.json');
 
