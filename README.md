@@ -3,85 +3,52 @@
 > **Monitor XML files for changes using Playwright** 🎭  
 > Designed for Portuguese Parliament's open data - triggers retrieval when resources update
 
-## ✨ Features
-
-- 🔄 **Smart Detection** - SHA256 hashing for efficient change detection
-- 💾 **Space Efficient** - Only stores hash, not XML files
-- 🌐 **Multi-level Discovery** - Discovers Resources → Legislatures → XML files
-- 🛡️ **Error Resilient** - Handles network issues gracefully
-- 📁 **Configurable** - Custom data directory support
-- 🎯 **Selective Monitoring** - Monitor specific resources via CLI
-
 ## 🚀 Quick Start
 
 ```bash
 npm install
 npm run run                          # Monitor all resources
-npm run run -- Deputados Sessoes    # Monitor specific resources
+npm run default                      # Monitor initiatives of current legislature
 ```
 
 ## 📖 Usage
 
-### CLI Usage
 ```bash
 # Monitor all resources
 npm run run
 
-# Monitor specific resources (resource names from URL paths)
+# Monitor specific resources
+npm run run -- Deputados
 npm run run -- Deputados Sessoes Iniciativas
 
-# Examples of resource names:
-# - Deputados (from /Cidadania/Paginas/DADeputados.aspx)
-# - Sessoes (from /Cidadania/Paginas/DASessoes.aspx)
-# - Iniciativas (from /Cidadania/Paginas/DAIniciativas.aspx)
+# Monitor specific legislatures for specific resources
+npm run run -- InformacaoBase Iniciativas --leg I,II,VI
+npm run run -- InformacaoBase --leg XV,XVI,XVII
 ```
 
-## 🧪 Testing
+### Legislature Filtering
+
+You can filter which legislatures to scrape using the `--leg` flag followed by comma-separated Roman numerals:
 
 ```bash
-npm test                # Run tests
-npm run test:watch      # Watch mode
-npm run test:coverage   # With coverage
+# Monitor only legislatures I, II, and VI for InformacaoBase and Iniciativas
+npm run run -- InformacaoBase Iniciativas --leg I,II,VI
+
+# Monitor only the most recent legislatures (XV, XVI, XVII) for all resources
+npm run run -- --leg XV,XVI,XVII
+
+# Monitor legislature XV only for InformacaoBase
+npm run run -- InformacaoBase --leg XV
 ```
 
-## 🔧 API
+## Available Resources
 
-### `XMLChangeDetector(baseUrl, resourceNames?, dataDir?)`
-- `baseUrl` - Webpage containing XML links
-- `resourceNames` - Array of resource names to monitor (optional, monitors all if empty)
-- `dataDir` - Hash storage directory (default: `./data`)
+Based on the URL pattern `/Cidadania/Paginas/DA<name>.aspx`:
 
-### `detectAllChanges()`
-Returns `XMLFileChangeResult[]`:
-```typescript
-{
-    xmlFile: XMLFile;
-    changeResult: ChangeDetectionResult;
-}[]
-```
-
-### Resource Name Extraction
-Resource names are extracted from URLs with pattern `/Cidadania/Paginas/DA<name>.aspx`:
-- `DADeputados.aspx` → `Deputados`
-- `DASessoes.aspx` → `Sessoes`
-- `DAIniciativas.aspx` → `Iniciativas`
-
-## 🔄 How It Works
-
-1. 🌐 Navigate to Portuguese Parliament open data page
-2. 🎯 Discover resources (optionally filtered by provided names)
-3. 📁 For each resource, discover legislatures
-4. 📂 For each legislature, discover XML files
-5. 📥 Download XML content for each file
-6. 🔒 Generate SHA256 hash
-7. 🔍 Compare with stored hash
-8. 💾 Update if changed
-
-> [!NOTE]
-> Uses single browser instance for performance and only stores hashes to save disk space
-
-## 📦 Dependencies
-
-- `playwright` - Web automation
-- `typescript` - Type safety
-- `jest` - Testing framework
+- **InformacaoBase** - From `DAInformacaoBase.aspx`
+- **Deputados** - From `DADeputados.aspx`
+- **Sessoes** - From `DASessoes.aspx`
+- **Iniciativas** - From `DAIniciativas.aspx`
+- **Comissoes** - From `DAComissoes.aspx`
+- **Intervencoes** - From `DAIntervencoes.aspx`
+- **Votos** - From `DAVotos.aspx`

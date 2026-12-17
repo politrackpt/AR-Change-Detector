@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "ES2022",
+    "module": "node16",
     "lib": ["ES2022", "DOM"],
     "outDir": "./dist",
     "rootDir": "./src",
@@ -26,7 +26,7 @@
     "allowUnreachableCode": false,
     "exactOptionalPropertyTypes": false,
     "noPropertyAccessFromIndexSignature": false,
-    "moduleResolution": "node"
+    "moduleResolution": "node16"
   },
   "include": [
     "src/**/*"

@@ -1,4 +1,4 @@
-name: 🔍 Scheduled Change Detection
+name: Scheduled Change Detection
 
 on:
   schedule:
@@ -14,46 +14,42 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: 🔧 Checkout Repository
+    - name: Checkout Repository
       uses: actions/checkout@v6
 
-    - name: 🟢 Setup Node.js
+    - name: Setup Node.js
       uses: actions/setup-node@v6
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
 
-    - name: 📦 Install Dependencies
+    - name: Install Dependencies
       run: npm ci
 
-    - name: 🎭 Install Playwright Browsers
-      run: npx playwright install firefox
-
-    - name: 🔍 Run Change Detection
+    - name: Run Change Detection
       run: npm run default
-      continue-on-error: true
 
-    - name: 📋 Check if Changes Detected
+    - name: Check if Changes Detected
       id: check-changes
       run: |
         if [ -f "data/change-report.json" ]; then
           if [ -s "data/change-report.json" ] && ! grep -q '^{}$' "data/change-report.json"; then
             echo "changes_detected=true" >> $GITHUB_OUTPUT
-            echo "📊 Changes detected - triggering Open-Data-Retrieval"
+            echo "Changes detected - triggering Open-Data-Retrieval"
           else
             echo "changes_detected=false" >> $GITHUB_OUTPUT
-            echo "✅ No changes detected - skipping trigger"
+            echo "No changes detected - skipping trigger"
           fi
         else
           echo "changes_detected=false" >> $GITHUB_OUTPUT
-          echo "❌ No change-report.json file generated"
+          echo "No change-report.json file generated"
         fi
 
-    - name: 🚀 Trigger Open-Data-Retrieval
+    - name: Trigger Open-Data-Retrieval
       if: steps.check-changes.outputs.changes_detected == 'true'
       run: |
         ENCODED=$(base64 -w 0 data/change-report.json)
-        curl -X POST \
+        curl --fail-with-body -X POST \
           -H "Authorization: token ${{ secrets.CROSS_REPO_PAT }}" \
           -H "Accept: application/vnd.github.v3+json" \
           https://api.github.com/repos/politrackpt/Open-Data-Retrieval/dispatches \
@@ -68,8 +64,7 @@ jobs:
         }
         EOF
 
-    - name: 💾 Commit Updated Hashes
-      if: always()
+    - name: Commit Updated Hashes
       run: |
         git config user.name "github-actions"
         git config user.email "actions@github.com"
@@ -77,11 +72,11 @@ jobs:
         git add data/
 
         if git diff --cached --quiet; then
-          echo "🟢 No changes to commit."
+          echo "No changes to commit."
         else
           git commit -m "🔄 Update hashes after change detection [skip ci]"
           git push origin ${{ github.ref_name }}
         fi
 
-    - name: ✅ Finished
+    - name: Finished
       run: echo "Workflow completed"
