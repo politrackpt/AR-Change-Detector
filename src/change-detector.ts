@@ -181,32 +181,34 @@ export class XMLChangeDetector {
     /**
      * Detects changes for a specific XML file
      */
-    private async detectXMLFileChanges(page: Page, xmlFile: XMLFile): Promise<ChangeDetectionResult> {
+    private async detectXMLFileChanges(xmlFile: XMLFile): Promise<ChangeDetectionResult> {
         console.log(`Checking XML file: ${xmlFile.filename}`);
         
-        // Download XML content
-        const response = await page.goto(xmlFile.url, { timeout: 120000 });
-        if (!response) {
-            throw new Error(`No response from ${xmlFile.url}`);
+        const response = await fetch(xmlFile.url, { signal: AbortSignal.timeout(120000) });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} downloading ${xmlFile.url}`);
         }
-        if (!response.ok()) {
-            throw new Error(`HTTP ${response.status()} downloading ${xmlFile.url}`);
-        }
-        const content = await response.text();
-        
-        if (!content) {
+        if (!response.body) {
             throw new Error(`Failed to download XML content from ${xmlFile.url}`);
         }
 
-        // Generate hash
-        const currentHash = crypto.createHash('sha256').update(content).digest('hex');
-        
-        // Create resource-specific folder
-        const resourceFolder = path.join(this.dataDir, xmlFile.resourceName);
-        if (!fs.existsSync(resourceFolder)) {
-            fs.mkdirSync(resourceFolder, { recursive: true });
+        const hash = crypto.createHash('sha256');
+        const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+        let hasContent = false;
+        const reader = response.body.getReader();
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            hasContent ||= value.length > 0;
+            hash.update(decoder.decode(value, { stream: true }));
         }
+        if (!hasContent) {
+            throw new Error(`Failed to download XML content from ${xmlFile.url}`);
+        }
+        hash.update(decoder.decode());
+        const currentHash = hash.digest('hex');
         
+        const resourceFolder = path.join(this.dataDir, xmlFile.resourceName);
         const resourceNameLength = xmlFile.resourceName.length;
         const hashFile = path.join(resourceFolder, `${xmlFile.filename.slice(resourceNameLength)}_hash.txt`);
         
@@ -219,9 +221,7 @@ export class XMLChangeDetector {
             hasChanged = currentHash !== previousHash;
         }
         
-        // Save if changed
         if (hasChanged) {
-            fs.writeFileSync(hashFile, currentHash);
             console.log(`Changed: ${xmlFile.filename}`);
         } else {
             console.log(`Unchanged: ${xmlFile.filename}`);
@@ -245,6 +245,7 @@ export class XMLChangeDetector {
         try {
             const resources = await this.discoverResources(page);
             const results: XMLFileChangeResult[] = [];
+            let failed = false;
             
             for (const resource of resources) {
                 try {
@@ -261,27 +262,41 @@ export class XMLChangeDetector {
                             
                             for (const xmlFile of xmlFiles) {
                                 try {
-                                    const changeResult = await this.detectXMLFileChanges(page, xmlFile);
+                                    const changeResult = await this.detectXMLFileChanges(xmlFile);
                                     results.push({
                                         xmlFile,
                                         changeResult
                                     });
                                 } catch (error) {
                                     console.error(`Error checking XML file ${xmlFile.filename}:`, error);
+                                    failed = true;
                                 }
                             }
                         } catch (error) {
                             console.error(`Error checking legislature ${legislature.name}:`, error);
+                            failed = true;
                         }
                     }
                 } catch (error) {
                     console.error(`Error checking resource ${resource.title}:`, error);
+                    failed = true;
                 }
             }
             
+            if (failed) {
+                throw new Error('Change detection failed; hashes were not updated');
+            }
+
             // Generate change report for files that actually changed
             await this.generateChangeReport(results);
-            
+            for (const { xmlFile, changeResult } of results) {
+                if (changeResult.hasChanged) {
+                    const folder = path.join(this.dataDir, xmlFile.resourceName);
+                    fs.mkdirSync(folder, { recursive: true });
+                    fs.writeFileSync(path.join(folder, `${xmlFile.filename.slice(xmlFile.resourceName.length)}_hash.txt`), changeResult.currentHash);
+                }
+            }
+
             return results;
             
         } finally {

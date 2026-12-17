@@ -4,6 +4,7 @@
     "build": "tsc",
     "lint": "eslint src/ --ext .ts",
     "lint:fix": "eslint src/ --ext .ts --fix",
+    "test": "npm run build && node tests/xml-download.test.mjs",
     "help": "npm run build && node dist/main.js --help",
     "run": "tsc && node dist/main.js",
     "info": "tsc && node dist/main.js InformacaoBase",

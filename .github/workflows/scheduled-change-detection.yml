@@ -49,7 +49,7 @@ jobs:
       if: steps.check-changes.outputs.changes_detected == 'true'
       run: |
         ENCODED=$(base64 -w 0 data/change-report.json)
-        curl -X POST \
+        curl --fail-with-body -X POST \
           -H "Authorization: token ${{ secrets.CROSS_REPO_PAT }}" \
           -H "Accept: application/vnd.github.v3+json" \
           https://api.github.com/repos/politrackpt/Open-Data-Retrieval/dispatches \
@@ -65,7 +65,6 @@ jobs:
         EOF
 
     - name: Commit Updated Hashes
-      if: always()
       run: |
         git config user.name "github-actions"
         git config user.email "actions@github.com"

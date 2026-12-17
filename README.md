@@ -48,10 +48,11 @@ Resource names are extracted from URLs with pattern `/Cidadania/Paginas/DA<name>
 2. Discover resources (optionally filtered by provided names)
 3. For each resource, discover legislatures
 4. For each legislature, discover XML files
-5. Download each XML file and reject HTTP errors, malformed XML, and HTML pages
-6. Generate SHA256 hash
-7. Compare with stored hash
-8. Update if changed
+5. Stream each XML file and generate its SHA256 hash, rejecting HTTP errors
+6. Compare with stored hash
+7. Update if changed
+
+XML downloads use Node.js networking; browser cookies are not forwarded.
 
 > [!NOTE]
 > Uses single browser instance for performance and only stores hashes to save disk space
