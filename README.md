@@ -8,51 +8,47 @@
 ```bash
 npm install
 npm run run                          # Monitor all resources
-npm run run -- Deputados Sessoes    # Monitor specific resources
+npm run default                      # Monitor initiatives of current legislature
 ```
 
 ## 📖 Usage
 
-### CLI Usage
 ```bash
 # Monitor all resources
 npm run run
 
-# Monitor specific resources (resource names from URL paths)
+# Monitor specific resources
+npm run run -- Deputados
 npm run run -- Deputados Sessoes Iniciativas
 
-# Examples of resource names:
-# - Deputados (from /Cidadania/Paginas/DADeputados.aspx)
-# - Sessoes (from /Cidadania/Paginas/DASessoes.aspx)
-# - Iniciativas (from /Cidadania/Paginas/DAIniciativas.aspx)
+# Monitor specific legislatures for specific resources
+npm run run -- InformacaoBase Iniciativas --leg I,II,VI
+npm run run -- InformacaoBase --leg XV,XVI,XVII
 ```
 
+### Legislature Filtering
 
-## 🔧 API
+You can filter which legislatures to scrape using the `--leg` flag followed by comma-separated Roman numerals:
 
-### `XMLChangeDetector(baseUrl, resourceNames?, dataDir?)`
-- `baseUrl` - Webpage containing XML links
-- `resourceNames` - Array of resource names to monitor (optional, monitors all if empty)
-- `dataDir` - Hash storage directory (default: `./data`)
+```bash
+# Monitor only legislatures I, II, and VI for InformacaoBase and Iniciativas
+npm run run -- InformacaoBase Iniciativas --leg I,II,VI
 
+# Monitor only the most recent legislatures (XV, XVI, XVII) for all resources
+npm run run -- --leg XV,XVI,XVII
 
-### Resource Name Extraction
-Resource names are extracted from URLs with pattern `/Cidadania/Paginas/DA<name>.aspx`:
-- `DADeputados.aspx` → `Deputados`
-- `DASessoes.aspx` → `Sessoes`
-- `DAIniciativas.aspx` → `Iniciativas`
+# Monitor legislature XV only for InformacaoBase
+npm run run -- InformacaoBase --leg XV
+```
 
-## How It Works
+## Available Resources
 
-1. Navigate to Portuguese Parliament open data page
-2. Discover resources (optionally filtered by provided names)
-3. For each resource, discover legislatures
-4. For each legislature, discover XML files
-5. Stream each XML file and generate its SHA256 hash, rejecting HTTP errors
-6. Compare with stored hash
-7. Update if changed
+Based on the URL pattern `/Cidadania/Paginas/DA<name>.aspx`:
 
-XML downloads use Node.js networking; browser cookies are not forwarded.
-
-> [!NOTE]
-> Uses single browser instance for performance and only stores hashes to save disk space
+- **InformacaoBase** - From `DAInformacaoBase.aspx`
+- **Deputados** - From `DADeputados.aspx`
+- **Sessoes** - From `DASessoes.aspx`
+- **Iniciativas** - From `DAIniciativas.aspx`
+- **Comissoes** - From `DAComissoes.aspx`
+- **Intervencoes** - From `DAIntervencoes.aspx`
+- **Votos** - From `DAVotos.aspx`
