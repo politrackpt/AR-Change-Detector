@@ -205,51 +205,64 @@ export class XMLChangeDetector {
         };
     }
 
+    private async processLegislature(page: Page, legislature: Legislature, resourceName: string, results: XMLFileChangeResult[]): Promise<boolean> {
+        console.log(`Processing legislature: ${legislature.name}`);
+        let xmlFiles: XMLFile[];
+        try {
+            xmlFiles = await this.discoverXMLFiles(page, legislature, resourceName);
+        } catch (error) {
+            console.error(`Error checking legislature ${legislature.name}:`, error);
+            return false;
+        }
+
+        let succeeded = true;
+        for (const xmlFile of xmlFiles) {
+            try {
+                const changeResult = await this.detectXMLFileChanges(xmlFile);
+                results.push({ xmlFile, changeResult });
+            } catch (error) {
+                console.error(`Error checking XML file ${xmlFile.filename}:`, error);
+                succeeded = false;
+            }
+        }
+        return succeeded;
+    }
+
+    private async processResource(page: Page, resource: Resource, results: XMLFileChangeResult[]): Promise<boolean> {
+        console.log(`Processing resource: ${resource.title}`);
+        let legislatures: Legislature[];
+        try {
+            legislatures = await this.discoverLegislatures(page, resource);
+        } catch (error) {
+            console.error(`Error checking resource ${resource.title}:`, error);
+            return false;
+        }
+
+        const resourceName = resource.title.replace('DA', '').replace('.aspx', '');
+        let succeeded = true;
+        for (const legislature of legislatures) {
+            if (!await this.processLegislature(page, legislature, resourceName, results)) {
+                succeeded = false;
+            }
+        }
+        return succeeded;
+    }
+
     async detectAllChanges(): Promise<XMLFileChangeResult[]> {
         const browser = await firefox.launch();
         const page = await browser.newPage();
-        
+
         try {
             const resources = await this.discoverResources(page);
             const results: XMLFileChangeResult[] = [];
-            let failed = false;
-            
+            let succeeded = true;
             for (const resource of resources) {
-                try {
-                    console.log(`Processing resource: ${resource.title}`);
-                    const legislatures = await this.discoverLegislatures(page, resource);
-                    
-                    const resourceName = resource.title.replace('DA', '').replace('.aspx', '');
-                    
-                    for (const legislature of legislatures) {
-                        try {
-                            console.log(`Processing legislature: ${legislature.name}`);
-                            const xmlFiles = await this.discoverXMLFiles(page, legislature, resourceName);
-                            
-                            for (const xmlFile of xmlFiles) {
-                                try {
-                                    const changeResult = await this.detectXMLFileChanges(xmlFile);
-                                    results.push({
-                                        xmlFile,
-                                        changeResult
-                                    });
-                                } catch (error) {
-                                    console.error(`Error checking XML file ${xmlFile.filename}:`, error);
-                                    failed = true;
-                                }
-                            }
-                        } catch (error) {
-                            console.error(`Error checking legislature ${legislature.name}:`, error);
-                            failed = true;
-                        }
-                    }
-                } catch (error) {
-                    console.error(`Error checking resource ${resource.title}:`, error);
-                    failed = true;
+                if (!await this.processResource(page, resource, results)) {
+                    succeeded = false;
                 }
             }
-            
-            if (failed) {
+
+            if (!succeeded) {
                 throw new Error('Change detection failed; hashes were not updated');
             }
 
