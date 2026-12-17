@@ -56,24 +56,4 @@ npm run run
 
 # Run only InformacaoBase resource
 npm run info
-
-# Run specific resources and legislatures (predefined)
-npm run specific
-```
-
-## Integration
-
-The CLI can be integrated into:
-- GitHub Actions workflows
-- Cron jobs
-- Docker containers
-- CI/CD pipelines
-
-Example GitHub Action:
-```yaml
-- name: Check for recent legislature changes
-  run: npm run run -- Deputados Iniciativas --leg XV,XVI,XVII
-
-- name: Check specific legislature changes
-  run: npm run run -- InformacaoBase --leg I,II,VI
 ```
