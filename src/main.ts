@@ -29,7 +29,6 @@ program
       console.log(`Legislature filter: ${legislatureFilter.join(', ')}`);
     }
     
-    // Delete existing change report at the start of each run
     const reportPath = path.join(options.dataDir, 'change-report.json');
     if (fs.existsSync(reportPath)) {
       fs.unlinkSync(reportPath);
