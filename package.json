@@ -6,7 +6,7 @@
     "lint:fix": "eslint src/ --ext .ts --fix",
     "run": "tsc && node dist/main.js",
     "info": "tsc && node dist/main.js InformacaoBase",
-    "default": "tsc && node dist/main.js Iniciativas -c"
+    "default": "tsc && node dist/main.js InformacaoBase Iniciativas -c"
   },
   "devDependencies": {
     "@playwright/browser-firefox": "^1.66.0",
