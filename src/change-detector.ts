@@ -178,6 +178,10 @@ export class XMLChangeDetector {
         return xmlFiles;
     }
 
+    private hashFilePath(xmlFile: XMLFile): string {
+        return path.join(this.dataDir, xmlFile.resourceName, `${xmlFile.filename.slice(xmlFile.resourceName.length)}_hash.txt`);
+    }
+
     /**
      * Detects changes for a specific XML file
      */
@@ -208,9 +212,7 @@ export class XMLChangeDetector {
         hash.update(decoder.decode());
         const currentHash = hash.digest('hex');
         
-        const resourceFolder = path.join(this.dataDir, xmlFile.resourceName);
-        const resourceNameLength = xmlFile.resourceName.length;
-        const hashFile = path.join(resourceFolder, `${xmlFile.filename.slice(resourceNameLength)}_hash.txt`);
+        const hashFile = this.hashFilePath(xmlFile);
         
         // Check for changes
         let previousHash: string | undefined;
@@ -291,9 +293,9 @@ export class XMLChangeDetector {
             await this.generateChangeReport(results);
             for (const { xmlFile, changeResult } of results) {
                 if (changeResult.hasChanged) {
-                    const folder = path.join(this.dataDir, xmlFile.resourceName);
-                    fs.mkdirSync(folder, { recursive: true });
-                    fs.writeFileSync(path.join(folder, `${xmlFile.filename.slice(xmlFile.resourceName.length)}_hash.txt`), changeResult.currentHash);
+                    const hashFile = this.hashFilePath(xmlFile);
+                    fs.mkdirSync(path.dirname(hashFile), { recursive: true });
+                    fs.writeFileSync(hashFile, changeResult.currentHash);
                 }
             }
 
